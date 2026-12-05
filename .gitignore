@@ -1,0 +1,34 @@
+cat > .gitignore <<'EOF'
+# Dependencies
+node_modules/
+
+# Angular
+.angular/
+dist/
+tmp/
+out-tsc/
+coverage/
+
+# Environment secrets
+.env
+.env.*
+!.env.example
+
+# IDE
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/launch.json
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# TypeScript
+*.tsbuildinfo
+EOF
