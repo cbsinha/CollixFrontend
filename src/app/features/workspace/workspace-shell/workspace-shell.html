@@ -1,0 +1,153 @@
+<div class="workspace">
+  <aside class="sidebar">
+    <div class="brand-row">
+      <a class="brand" routerLink="/workspace" aria-label="Collix home"><span class="brand-mark">C</span><span>collix</span></a>
+      <button class="icon-button small-icon" aria-label="Create a group" title="Create a group" (click)="modal = 'create'">＋</button>
+    </div>
+
+    <div class="workspace-label"><span class="workspace-dot"></span><span>YOUR WORKSPACE</span></div>
+    <label class="group-search"><span>⌕</span><input [(ngModel)]="searchQuery" placeholder="Find a group" aria-label="Find a group" /><kbd>⌘ K</kbd></label>
+
+    <div class="sidebar-heading"><span>YOUR GROUPS</span><button class="text-icon" title="Create a group" (click)="modal = 'create'">＋</button></div>
+    <nav class="group-list" aria-label="Your groups">
+      @for (group of filteredGroups; track trackGroup($index, group)) {
+        <button class="group-nav" [class.active]="activeGroup?.id === group.id" [title]="group.name" (click)="selectGroup(group)">
+          <span class="group-symbol">{{ group.name.slice(0, 1).toUpperCase() }}</span>
+          <span class="group-name">{{ group.name }}</span>
+          @if (activeGroup?.id === group.id) { <span class="active-indicator"></span> }
+        </button>
+      }
+      @if (!loading && !filteredGroups.length) { <p class="sidebar-empty">No groups found</p> }
+    </nav>
+    <button class="browse-button" (click)="openBrowse()"><span>◈</span> Explore public groups</button>
+
+    <div class="sidebar-bottom">
+      <button class="bottom-link" (click)="openNotifications()"><span class="bottom-icon">♧</span><span>Notifications</span>@if (notificationCount) { <b>{{ notificationCount > 99 ? '99+' : notificationCount }}</b> }</button>
+      <div class="profile-card">
+        <span class="profile-avatar">{{ initials(user?.name || user?.username || 'You') }}</span>
+        <span class="profile-copy"><strong>{{ user?.name || user?.username || 'Your account' }}</strong><small>Personal account</small></span>
+        <button class="icon-button small-icon" title="Sign out" aria-label="Sign out" (click)="logout()">↗</button>
+      </div>
+    </div>
+  </aside>
+
+  <main class="chat-area">
+    @if (activeGroup) {
+      <header class="chat-header">
+        <div class="channel-heading">
+          <span class="channel-avatar">{{ activeGroup.name.slice(0, 1).toUpperCase() }}</span>
+          <div class="channel-copy"><div class="title-line"><h1>{{ activeGroup.name }}</h1><span class="visibility-tag">{{ activeGroup.visibility || 'private' }}</span></div><p>{{ activeGroup.description || 'A space to share ideas and get work done.' }}</p></div>
+        </div>
+        <div class="header-actions">
+          <span class="live-pill"><i></i> Live</span>
+          <button class="header-button" (click)="modal = 'documents'"><span>▤</span><span>Files</span><b>{{ documents.length }}</b></button>
+          <button class="icon-button assistant-open" title="Toggle Collix AI" aria-label="Toggle Collix AI" (click)="toggleContext()">✳</button>
+          <div class="header-avatars" [attr.aria-label]="members.length + ' group members'">
+            @for (member of members.slice(0, 4); track member.id || member.user?.id) { <span class="mini-avatar" [title]="displayName(member)">{{ initials(displayName(member)) }}</span> }
+            @if (members.length > 4) { <span class="mini-avatar extra">+{{ members.length - 4 }}</span> }
+          </div>
+          <button class="icon-button header-menu" title="Notifications" aria-label="Notifications" (click)="openNotifications()">♧@if (notificationCount) { <i></i> }</button>
+        </div>
+      </header>
+
+      @if (error) { <div class="inline-alert" role="alert"><span>!</span>{{ error }}<button (click)="error = ''" aria-label="Dismiss">×</button></div> }
+      <section class="conversation" aria-label="Group conversation">
+        @if (hasOlderMessages) { <button class="load-older" (click)="loadOlderMessages()" [disabled]="loadingMessages">{{ loadingMessages ? 'Loading…' : '↑ Load earlier messages' }}</button> }
+        <div class="date-divider"><span>Conversation</span></div>
+        @if (!messages.length && !loadingMessages) {
+          <div class="welcome-block"><div class="welcome-icon">✳</div><span class="eyebrow">A FRESH START</span><h2>Welcome to {{ activeGroup.name }}</h2><p>Share a thought, ask a question, or add a document to build your group's knowledge.</p><button class="welcome-action" (click)="messageInput?.focus()">Say hello <span>→</span></button></div>
+        }
+        @if (loadingMessages && !messages.length) { <div class="loading-state"><span class="spinner"></span>Loading your conversation…</div> }
+        <div class="messages">
+          @for (message of messages; track trackMessage($index, message)) {
+            <article class="message" [class.own-message]="isOwn(message)" [class.ai-message]="isAi(message)" [class.system-message]="message.meta?.type === 'system'">
+              @if (message.meta?.type === 'system') {
+                <p class="system-copy">{{ message.message }}</p>
+              } @else {
+                <div class="message-avatar" [class.you-avatar]="isOwn(message)" [class.ai-avatar]="isAi(message)">{{ isAi(message) ? '✳' : initials(message.author?.name || 'Member') }}</div>
+                <div class="message-content">
+                  <div class="message-meta"><strong>{{ message.author?.name || (isAi(message) ? 'Collix AI' : 'Group member') }}</strong>@if (isAi(message)) { <span class="ai-badge">AI ASSISTANT</span> }<time>{{ message.ts | date:'shortTime' }}</time></div>
+                  <div class="message-bubble"><p>{{ message.message }}</p>
+                    @if (isAi(message) && (message.meta?.sources?.length || message.meta?.citations?.length)) {
+                      <div class="citation-list"><span class="citation-label">GROUNDED IN</span>@for (source of (message.meta?.sources || message.meta?.citations || []).slice(0, 3); track $index) { <div class="citation"><span class="citation-mark">{{ source.sourceType === 'message' ? '↗' : '▤' }}</span><span><strong>{{ source.filename || source.name || source.senderName || 'Group context' }}</strong><small>@if (source.page) { Page {{ source.page }} · }{{ source.snippet || 'Relevant group knowledge' }}</small></span></div> }</div>
+                    }
+                    @if (isAi(message) && message.meta?.confidence?.level) { <span class="confidence">{{ message.meta?.confidence?.level | lowercase }} confidence</span> }
+                  </div>
+                  @if (isOwn(message) && message.meta?.readBy?.length) { <span class="read-state">Seen by {{ message.meta?.readBy?.length }} member{{ message.meta?.readBy?.length === 1 ? '' : 's' }}</span> }
+                </div>
+              }
+            </article>
+          }
+          @if (aiThinking && aiStreaming) {
+            <article class="message ai-message"><div class="message-avatar ai-avatar">✳</div><div class="message-content"><div class="message-meta"><strong>Collix AI</strong><span class="ai-badge">AI ASSISTANT</span><span class="thinking-label">Writing…</span></div><div class="message-bubble"><p>{{ aiStreaming }}<span class="stream-cursor"></span></p></div></div></article>
+          }
+          @if (aiThinking && !aiStreaming) { <div class="ai-thinking"><span class="ai-thinking-icon">✳</span><span>Checking your group's context</span><i></i><i></i><i></i></div> }
+        </div>
+        @if (typingUsers.length) { <div class="typing-line"><span class="typing-dots"><i></i><i></i><i></i></span>{{ typingLabel }} {{ typingUsers.length === 1 ? 'is' : 'are' }} typing</div> }
+        @if (aiError) { <div class="ai-error" role="alert"><span>✳</span><p>{{ aiError }}</p><button (click)="aiError = ''" aria-label="Dismiss">×</button></div> }
+      </section>
+
+      <footer class="composer-wrap">
+        <div class="composer">
+          <label class="composer-tool attach-button" title="Add group documents"><span>＋</span><input type="file" multiple accept=".pdf,.doc,.docx,.txt,.md,.markdown" (change)="onFilePicked($event)" aria-label="Upload documents" /></label>
+          <input #messageInput class="message-input" [(ngModel)]="draft" (ngModelChange)="onDraftChange()" (keydown.enter)="$event.preventDefault(); sendMessage()" (keydown.escape)="draft = ''; stopTyping()" [placeholder]="'Message ' + activeGroup.name" aria-label="Write a message" />
+          <span class="composer-count" [class.count-warning]="draft.length > 9000">{{ draft.length > 0 ? draft.length + '/10000' : '' }}</span>
+          <button class="send-button" (click)="sendMessage()" [disabled]="!draft.trim() || !socket?.connected" title="Send message" aria-label="Send message">↑</button>
+        </div>
+        @if (uploadProgress !== null) { <div class="upload-progress"><span [style.width.%]="uploadProgress"></span></div> }
+        <p class="composer-hint"><span>Enter</span> to send <i>·</i> Add a PDF or document with ＋</p>
+      </footer>
+    } @else {
+      <section class="empty-workspace">
+        <div class="empty-illustration"><span class="orbit orbit-one"></span><span class="orbit orbit-two"></span><div class="empty-spark">✦</div><span class="bubble bubble-one">#</span><span class="bubble bubble-two">✳</span></div>
+        @if (loading) { <span class="eyebrow">GETTING THINGS READY</span><h1>Opening your workspace…</h1><p>Gathering your groups and conversations.</p> }
+        @else { <span class="eyebrow">YOUR TEAM, IN SYNC</span><h1>Good work starts together.</h1><p>Create a space for your team or find a public group to join.</p><div class="empty-actions"><button class="primary-action" (click)="modal = 'create'">＋ Create a group</button><button class="secondary-action" (click)="openBrowse()">Explore public groups</button></div> }
+        @if (error) { <p class="empty-error">{{ error }}</p> }
+      </section>
+    }
+  </main>
+
+  @if (activeGroup && contextOpen) {
+    <aside class="context-panel">
+      <header class="context-header"><div class="ai-brand-icon">✳</div><div><strong>Collix AI</strong><small>Grounded in this group</small></div><span class="context-status"><i></i> Ready</span><button class="icon-button context-close" aria-label="Close AI panel" (click)="toggleContext()">×</button></header>
+      <div class="context-source"><span class="source-dot"></span><span>Using context from</span><strong>{{ activeGroup.name }}</strong></div>
+      <section class="assistant-intro"><div class="assistant-sparkle">✳</div><h2>Your team's context,<br />at hand.</h2><p>Ask about conversations and shared documents. Answers include sources when context is found.</p></section>
+      <section class="suggestions"><span class="section-caption">QUICK START</span>
+        <button (click)="askAi('What decisions have we made recently?')"><span class="suggestion-icon violet">↗</span><span>What decisions have we made?</span><b>→</b></button>
+        <button (click)="askAi('Catch me up on this group')"><span class="suggestion-icon blue">◷</span><span>Catch me up on this group</span><b>→</b></button>
+        <button (click)="askAi('What documents are available in this group?')"><span class="suggestion-icon pink">▤</span><span>Find the latest documents</span><b>→</b></button>
+      </section>
+      <div class="member-section"><div class="sidebar-heading"><span>PEOPLE <b>{{ members.length }}</b></span><span class="presence-legend"><i></i> {{ onlineMembers.length }} online</span></div>
+        <div class="member-list">@for (member of members.slice(0, 5); track member.id || member.user?.id) { <div class="member-row"><span class="member-avatar">{{ initials(displayName(member)) }}<i [class.online]="(member.user?.status || member.status) === 'online'"></i></span><span class="member-name"><strong>{{ displayName(member) }}</strong><small>{{ member.role || 'member' }}</small></span></div> } @if (!members.length) { <p class="quiet-empty">Member list unavailable</p> }</div>
+      </div>
+      <div class="ai-composer-wrap"><form class="ai-composer" (ngSubmit)="askAi()"><textarea name="aiPrompt" [(ngModel)]="aiPrompt" rows="2" placeholder="Ask anything about this group…" aria-label="Ask Collix AI"></textarea><div class="ai-composer-footer"><span><span class="lock-mark">◇</span> Group context only</span><button type="submit" [disabled]="!aiPrompt.trim() || aiThinking" aria-label="Send AI question">↑</button></div></form><p class="ai-disclaimer">AI can make mistakes. Check important details.</p></div>
+    </aside>
+  }
+
+  @if (modal) {
+    <div class="modal-backdrop" (click)="closeModal()" (keydown.escape)="closeModal()">
+      <section class="modal-card" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+        <header class="modal-header"><div><span class="eyebrow">COLLIX WORKSPACE</span><h2>{{ modal === 'create' ? 'Create a group' : modal === 'browse' ? 'Explore public groups' : modal === 'documents' ? 'Group documents' : 'Notifications' }}</h2></div><button class="icon-button close-button" (click)="closeModal()" aria-label="Close">×</button></header>
+
+        @if (modal === 'create') {
+          <form class="modal-form" (ngSubmit)="createGroup()"><label for="group-name">Group name</label><input id="group-name" name="groupName" [(ngModel)]="groupName" maxlength="120" placeholder="e.g. Product design" required /><label for="group-description">What is this group for? <span>Optional</span></label><textarea id="group-description" name="groupDescription" [(ngModel)]="groupDescription" rows="3" maxlength="2000" placeholder="A short description helps people find the right space."></textarea><label class="select-label" for="visibility">Who can join?</label><select id="visibility" name="visibility" [(ngModel)]="groupVisibility"><option value="private">Private · invite only</option><option value="public">Public · anyone can join</option></select><button class="primary-action modal-submit" type="submit" [disabled]="busy || !groupName.trim()">{{ busy ? 'Creating…' : 'Create group' }} <span>→</span></button></form>
+        }
+
+        @if (modal === 'browse') {
+          <div class="modal-list">@for (group of publicGroups; track trackGroup($index, group)) { <article class="browse-card"><span class="browse-avatar">{{ group.name.slice(0, 1).toUpperCase() }}</span><div class="browse-copy"><strong>{{ group.name }}</strong><p>{{ group.description || 'A public space on Collix.' }}</p><small>{{ group.memberCount || 0 }} members</small></div><button class="join-button" (click)="joinGroup(group)" [disabled]="busy">Join <span>→</span></button></article> } @if (!publicGroups.length) { <div class="modal-empty"><span>◈</span><strong>No public groups yet</strong><p>Create your own group and invite your team.</p></div> }</div>
+        }
+
+        @if (modal === 'documents') {
+          <div class="modal-list">@for (document of documents; track trackDocument($index, document)) { <article class="document-row"><span class="document-icon">▤</span><span class="document-copy"><strong>{{ document.originalName || document.name }}</strong><small>Added by {{ document.uploadedBy?.name || 'a group member' }} · {{ document.uploadedAt | date:'mediumDate' }} · {{ document.size / 1024 / 1024 | number:'1.1-1' }} MB</small></span><span class="status-pill" [class]="'status-pill ' + document.status"><i></i>{{ document.status }}</span>@if (document.status === 'failed' && document.metadata?.processingError) { <small class="document-error">{{ document.metadata?.processingError }}</small> }</article> } @if (!documents.length) { <div class="modal-empty"><span>▤</span><strong>No documents shared yet</strong><p>Add a PDF, Word, text, or Markdown file from the message box.</p></div> }</div>
+          <button class="secondary-action upload-action" (click)="closeModal(); filePicker.click()">＋ Add documents</button>
+        }
+
+        @if (modal === 'notifications') {
+          <div class="modal-list notification-list">@for (item of notifications; track trackNotification($index, item)) { <button class="notification-row" [class.unread]="item.status !== 'READ'" (click)="markRead(item)"><span class="notification-mark">{{ item.category === 'ai' ? '✳' : item.category === 'documents' ? '▤' : '•' }}</span><span><strong>{{ item.title }}</strong><small>{{ item.message }}</small><time>{{ item.createdAt | date:'medium' }}</time></span>@if (item.status !== 'READ') { <i class="unread-dot"></i> }</button> } @if (!notifications.length) { <div class="modal-empty"><span>♧</span><strong>You're all caught up</strong><p>New group activity will show up here.</p></div> }</div>
+        }
+      </section>
+    </div>
+  }
+  <input #filePicker type="file" hidden multiple accept=".pdf,.doc,.docx,.txt,.md,.markdown" (change)="onFilePicked($event)" />
+  @if (toast) { <div class="toast" role="status"><span>✓</span>{{ toast }}</div> }
+</div>
