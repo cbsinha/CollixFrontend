@@ -1,0 +1,36 @@
+<main class="auth-page">
+  <section class="brand-panel">
+    <a class="brand" routerLink="/login"><span class="brand-mark">C</span><span>collix</span></a>
+    <div class="brand-content">
+      <span class="eyebrow">A BETTER WAY TO WORK TOGETHER</span>
+      <h1>Make room<br />for <span>great work.</span></h1>
+      <p>Bring your team conversations, shared knowledge, and helpful AI into one focused space.</p>
+      <div class="feature-list">
+        <div class="feature"><span class="feature-icon">✳</span><div><strong>Find your people</strong><small>Create a private group or join a public one.</small></div></div>
+        <div class="feature"><span class="feature-icon">⌘</span><div><strong>Keep context close</strong><small>Share conversations and useful documents.</small></div></div>
+        <div class="feature"><span class="feature-icon">✦</span><div><strong>Get grounded answers</strong><small>Ask AI about your group's knowledge.</small></div></div>
+      </div>
+    </div>
+    <span class="brand-footer">© 2026 Collix. Built for better collaboration.</span>
+  </section>
+  <section class="form-panel">
+    <div class="mobile-brand"><span class="brand-mark">C</span><span>collix</span></div>
+    <div class="login-card">
+      <span class="eyebrow">GET STARTED</span>
+      <h2>Create your account</h2>
+      <p class="subtitle">Set up your personal Collix account to join a workspace.</p>
+      <form (ngSubmit)="submit()">
+        <label for="username">Username</label>
+        <input id="username" name="username" type="text" placeholder="At least 3 characters" [(ngModel)]="username" minlength="3" maxlength="50" autocomplete="username" required />
+        <label for="email">Email address</label>
+        <input id="email" name="email" type="email" placeholder="you@example.com" [(ngModel)]="email" autocomplete="email" required />
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" placeholder="At least 8 characters" [(ngModel)]="password" minlength="8" autocomplete="new-password" required />
+        <p class="form-error" role="alert" [hidden]="!error">{{ error }}</p>
+        <button type="submit" class="submit-button" [disabled]="busy">{{ busy ? 'Creating account…' : 'Create account' }} <span>→</span></button>
+      </form>
+      <p class="signup-prompt">Already have an account? <a routerLink="/login">Sign in</a></p>
+    </div>
+    <span class="form-footer">Secure workspace access</span>
+  </section>
+</main>
